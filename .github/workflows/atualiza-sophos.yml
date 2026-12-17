@@ -1,0 +1,114 @@
+
+name: Atualizar IPs Sophos
+
+on:
+  schedule:
+    - cron: "0 */6 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  update-ips:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Baixar repositorio
+        uses: actions/checkout@v4
+
+      - name: Resolver dominios Sophos
+        run: |
+          python3 - <<'PY'
+          import socket
+          import ipaddress
+
+          domains = [
+              "ssp.sophos.com",
+              "sdu-auto-upload.sophosupd.com",
+              "rca-upload-cloudstation-us-west-2.prod.hydra.sophos.com",
+              "rca-upload-cloudstation-us-east-2.prod.hydra.sophos.com",
+              "rca-upload-cloudstation-eu-west-1.prod.hydra.sophos.com",
+              "rca-upload-cloudstation-eu-central-1.prod.hydra.sophos.com",
+              "rca-upload.stn100bom.ctr.sophos.com",
+              "rca-upload.stn100yul.ctr.sophos.com",
+              "rca-upload.stn100hnd.ctr.sophos.com",
+              "rca-upload.stn100gru.ctr.sophos.com",
+              "rca-upload.stn100syd.ctr.sophos.com",
+              "dzr-mcs-amzn-eu-west-1-9af7.upe.p.hmr.sophos.com",
+              "dzr-mcs-amzn-us-west-2-fa88.upe.p.hmr.sophos.com",
+              "mcs-cloudstation-eu-central-1.prod.hydra.sophos.com",
+              "mcs-cloudstation-eu-west-1.prod.hydra.sophos.com",
+              "mcs-cloudstation-us-east-2.prod.hydra.sophos.com",
+              "mcs-cloudstation-us-west-2.prod.hydra.sophos.com",
+              "mcs2-cloudstation-eu-west-1.prod.hydra.sophos.com",
+              "mcs2-cloudstation-eu-central-1.prod.hydra.sophos.com",
+              "mcs2-cloudstation-us-east-2.prod.hydra.sophos.com",
+              "mcs2-cloudstation-us-west-2.prod.hydra.sophos.com",
+              "mcs.stn100syd.ctr.sophos.com",
+              "mcs.stn100yul.ctr.sophos.com",
+              "mcs.stn100hnd.ctr.sophos.com",
+              "mcs2.stn100syd.ctr.sophos.com",
+              "mcs2.stn100yul.ctr.sophos.com",
+              "mcs2.stn100hnd.ctr.sophos.com",
+              "mcs.stn100gru.ctr.sophos.com",
+              "mcs2.stn100gru.ctr.sophos.com",
+              "mcs.stn100bom.ctr.sophos.com",
+              "mcs2.stn100bom.ctr.sophos.com",
+              "mcs-push-server-eu-west-1.prod.hydra.sophos.com",
+              "mcs-push-server-eu-central-1.prod.hydra.sophos.com",
+              "mcs-push-server-us-west-2.prod.hydra.sophos.com",
+              "mcs-push-server-us-east-2.prod.hydra.sophos.com",
+              "mcs-push-server.stn100yul.ctr.sophos.com",
+              "mcs-push-server.stn100syd.ctr.sophos.com",
+              "mcs-push-server.stn100hnd.ctr.sophos.com",
+              "mcs-push-server.stn100gru.ctr.sophos.com",
+              "mcs-push-server.stn100bom.ctr.sophos.com",
+              "us.analysis.sophos.com",
+              "apac.analysis.sophos.com",
+              "au.analysis.sophos.com",
+              "eu.analysis.sophos.com",
+              "analysis.sophos.com",
+              "live-terminal-eu-west-1.prod.hydra.sophos.com",
+              "live-terminal-eu-central-1.prod.hydra.sophos.com",
+              "live-terminal-us-west-2.prod.hydra.sophos.com",
+              "live-terminal-us-east-2.prod.hydra.sophos.com",
+              "live-terminal.stn100yul.ctr.sophos.com",
+              "live-terminal.stn100syd.ctr.sophos.com",
+              "live-terminal.stn100hnd.ctr.sophos.com",
+              "live-terminal.stn100gru.ctr.sophos.com",
+              "live-terminal.stn100bom.ctr.sophos.com"
+          ]
+
+          ips = set()
+
+          for domain in domains:
+              try:
+                  results = socket.getaddrinfo(
+                      domain, None, socket.AF_INET
+                  )
+                  for result in results:
+                      ip = result[4][0]
+                      ips.add(str(ipaddress.IPv4Address(ip)))
+                  print(f"OK: {domain}")
+              except Exception as error:
+                  print(f"Falha DNS: {domain}: {error}")
+
+          if not ips:
+              raise SystemExit("Nenhum IP resolvido. Lista anterior preservada.")
+
+          with open("sophos-ips.txt", "w") as file:
+              file.write("\n".join(sorted(ips)) + "\n")
+
+          print(f"Total de IPv4 unicos: {len(ips)}")
+          PY
+
+      - name: Publicar lista atualizada
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add sophos-ips.txt
+          git diff --cached --quiet || (
+            git commit -m "Atualiza lista de IPs Sophos"
+            git push
+          )

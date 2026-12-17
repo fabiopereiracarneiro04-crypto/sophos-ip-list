@@ -1,1 +1,0 @@
-# sophos-ip-list
